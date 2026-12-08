@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+APP_PATH="/Applications/h-edit.app"
+if [ ! -d "$APP_PATH" ]; then
+  SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  if [ -d "$SCRIPT_DIR/../dist/h-edit.app" ]; then
+    APP_PATH="$SCRIPT_DIR/../dist/h-edit.app"
+  fi
+fi
+
+if [ ! -d "$APP_PATH" ]; then
+  echo "h-edit.app not found. Run scripts/bundle.sh --install first." >&2
+  exit 1
+fi
+
+if [ "${1:-}" = "--set-default" ]; then
+  swift - "$APP_PATH" <<'EOF'
+import AppKit
+import Foundation
+import UniformTypeIdentifiers
+
+let appURL = URL(fileURLWithPath: CommandLine.arguments[1])
+let types: [UTType] = [
+    UTType("net.daringfireball.markdown"),
+    UTType(filenameExtension: "md"),
+    UTType(filenameExtension: "markdown")
+].compactMap { $0 }
+
+let semaphore = DispatchSemaphore(value: 0)
+var failures: [String] = []
+var remaining = types.count
+
+for type in types {
+    NSWorkspace.shared.setDefaultApplication(at: appURL, toOpen: type) { error in
+        if let error {
+            failures.append("\(type.identifier): \(error.localizedDescription)")
+        }
+        remaining -= 1
+        if remaining == 0 {
+            semaphore.signal()
+        }
+    }
+}
+
+semaphore.wait()
+if failures.isEmpty {
+    print("Set h-edit as the default app for Markdown files.")
+} else {
+    fputs("Failed to set default app:\n" + failures.joined(separator: "\n") + "\n", stderr)
+    exit(1)
+}
+EOF
+  exit 0
+fi
+
+if [ $# -eq 0 ]; then
+  if [ ! -t 0 ]; then
+    TMP_FILE="$(mktemp "${TMPDIR:-/tmp}/hedit-XXXXXX.md")"
+    cat > "$TMP_FILE"
+    open -a "$APP_PATH" "$TMP_FILE"
+  else
+    open -a "$APP_PATH"
+  fi
+  exit 0
+fi
+
+ARGS=()
+for path in "$@"; do
+  if [ ! -e "$path" ]; then
+    touch "$path"
+  fi
+  ARGS+=("$path")
+done
+
+open -a "$APP_PATH" "${ARGS[@]}"
