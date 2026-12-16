@@ -2,6 +2,8 @@
 
 A dead-simple, native macOS text and Markdown editor designed for reading and editing agent-generated reports without bloat.
 
+![h-edit reading a Markdown report in dark mode, with the outline sidebar and an inline Mermaid diagram](docs/screenshot.png)
+
 > [!TIP]
 > Markdown files open in **Reader** mode by default. Press `⌘E` anytime to toggle into **Split** or **Editor** mode, or `⌘\` to toggle the table-of-contents outline.
 
@@ -25,6 +27,8 @@ flowchart LR
     D --> G["ReaderViewController (WKWebView)"]
     G --> H["Offline marked + highlight.js + mermaid"]
 ```
+
+A deeper walkthrough (live-reload engine, render pipeline, sync loops, theming) lives in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ## Build & Install
 
